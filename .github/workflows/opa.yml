@@ -1,0 +1,43 @@
+name: OPA
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Setup OPA
+        uses: open-policy-agent/setup-opa@v2.4.0
+        with:
+          version: 1.23.0
+
+      - name: Format
+        run: opa fmt --diff --fail .
+
+      - name: Check
+        run: opa check --strict .
+
+      - name: Test
+        run: opa test .
+
+      - name: Boolean decision contract
+        run: python3 scripts/check-boolean-decisions.py
+
+      - name: Boolean decision contract rejects non-boolean rules
+        run: |
+          set +e
+          output="$(python3 scripts/check-boolean-decisions.py scripts/testdata/non_boolean_decision.rego 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          test "$status" -ne 0
+          printf '%s\n' "$output" | grep -qF "data.contract.testdata.non_boolean.deny"
